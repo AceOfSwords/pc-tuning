@@ -174,7 +174,10 @@ It loads in about 15 s (red and black splash), then renders indefinitely; it nev
 ## Smart Access Memory (Resizable BAR): platform ready, driver-side off (known AMD bug)
 **Verified with GPU-Z 2.71 (Advanced tab → "PCIe Resizable BAR"):** Enabled, all 8 requirements Yes, **BAR0 = 16,384 MB**, BAR1 = 256 MB.
 **But Adrenalin 26.10.1 has a known issue:** *"AMD Smart Access Memory may become disabled after driver installation on Windows® 10 systems."* (official release notes, no workaround). That is why Adrenalin shows SAM "Disabled" and the driver resets `KMD_RebarControlMode` to 0.
-Decision: stay on 26.10.1 (it is the driver that brings FSR 4.1 to RX 6000) and re-check SAM in Adrenalin after the next driver update. Rolling back to 26.9.1 would probably restore SAM but lose FSR 4.1.
+Ruled out (2026-10-24): many reboots after the BIOS side was ready; HAGS is off (`HwSchMode` not set, Win10 default); Adrenalin offers **no** SAM toggle, only a fixed "Disabled" label; setting `KMD_RebarControlMode=1` is reverted by the driver at boot.
+**The bug is listed in AMD's notes since 26.8.1** (reported since 26.7.1) and in 26.9.1, 26.9.2 and 26.10.1, so rolling back to 26.9.1 does **not** help (only 26.6.x or older might).
+FSR 4.1 is not a reason to stay: none of the owner's games (Dota 2 = FSR 1, Manor Lords = FSR 3.0, Titan Quest 2 = FSR 3 with poor results, PoE 1/2 and Over the Hill unconfirmed) has confirmed FSR 3.1.
+**Decision: wait for a driver that fixes it.** After each driver update, check Adrenalin's SAM status; nothing else needs to change.
 BIOS settings: CSM Disabled, Above 4G Decoding Enabled, Re-Size BAR **Auto** (Gigabyte offers only Disabled/Auto; Auto is "on").
 
 **Pitfalls (cost a lot of time, don't repeat them):**
