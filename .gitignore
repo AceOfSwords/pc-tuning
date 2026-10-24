@@ -1,0 +1,6 @@
+# runtime log of apply.ps1
+apply.log
+# raw outputs of new benchmark runs land next to the scripts; curated results live in data/
+bench/*.csv
+bench/*.txt
+*.partial

@@ -1,0 +1,8 @@
+﻿{
+  "_comment": "Desired GPU tuning. Keys are ADL Overdrive8 feature IDs (see od8.ps1). Edit values, then run apply.ps1.",
+  "0": 2100,
+  "9": -10,
+  "14": 0,
+  "15": 0,
+  "37": 1150
+}
