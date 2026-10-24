@@ -171,10 +171,14 @@ It loads in about 15 s (red and black splash), then renders indefinitely; it nev
 
 ---
 
-## Smart Access Memory (Resizable BAR): not working yet
-Check from Windows: the GPU's memory BAR size (`Win32_PNPAllocatedResource` → `Win32_DeviceMemoryAddress` for the Radeon PnP device). 256 MB means off; about 16,384 MB means on.
-Tried without success: UEFI/GPT confirmed, CSM off, Above 4G on (the BAR sits at `0x7C00000000`, so this part works), Re-Size BAR Auto (Gigabyte offers only Disabled/Auto), cold boot with PSU off, BIOS F18d → F20c.
-The board side looks correct, so the GPU VBIOS (P chip, `113-EXT800377-L03`) is the main suspect. No newer official VBIOS was found. Next test: flip the card's P/Q BIOS switch and re-check. Expected gain is only about 0–5 %.
+## Smart Access Memory (Resizable BAR): active
+**Verified with GPU-Z 2.71 (Advanced tab → "PCIe Resizable BAR"):** Enabled, all 8 requirements Yes, **BAR0 = 16,384 MB**, BAR1 = 256 MB.
+BIOS settings: CSM Disabled, Above 4G Decoding Enabled, Re-Size BAR **Auto** (Gigabyte offers only Disabled/Auto; Auto is "on").
+
+**Pitfalls (cost a lot of time, don't repeat them):**
+- **Do not check ReBAR via WMI** (`Win32_PNPAllocatedResource` / `Win32_DeviceMemoryAddress`). It omits the 16 GB range entirely and only lists the 256 MB BAR, so it always looks "off". Use GPU-Z.
+- **Adrenalin still shows SAM "Disabled"**, and the driver value `KMD_RebarControlMode` (driver class key `...\{4d36e968-...}\0000`) is reset to 0 by the driver at boot even if set to 1. That is the driver's own switch; with the BIOS already resizing the BAR it is not needed. An Adrenalin factory reset or DDU reinstall may sync the display (optional; afterwards run `apply.ps1`). A backup of the driver key is at `C:\Tools\amd_gpu_driverkey_backup_2026-10-24.reg`.
+- It is unclear whether ReBAR became active with the first BIOS change or only with F20c, because the WMI check was misleading the whole time.
 
 ## BIOS update procedure used (no USB stick)
 Download the zip from Gigabyte's rev. 1.0/1.1 support page (the site blocks scripted downloads; download it in a browser). Verify that the image contains `B550 AORUS ELITE V2` and `8ARNR204`, and that it is exactly 32 MiB. Copy it to the root of the **EFI system partition** (FAT32, `mountvol X: /S`), flash with Q-Flash from that partition, then delete the file again. Afterwards re-enter every BIOS setting above and re-check CO with Prime95.
@@ -182,6 +186,5 @@ Download the zip from Gigabyte's rev. 1.0/1.1 support page (the site blocks scri
 ## Open items
 - Validate CO −25 (CPU) and 1150 mV / 2100 MHz (GPU) over days of normal use. Check `Get-WinEvent` for WHEA-Logger events and Display 4101 events.
 - Optional: the GPU fan minimum is 16 % (about 850–880 RPM) via ADL. Going lower would need MorePowerTool.
-- SAM: try the GPU's Q BIOS (see above).
 - Not yet measured: FSR 4.1 (available on RX 6000 since Adrenalin 26.10.1) together with a 141 FPS cap (Radeon Chill), in a real game.
 - Optional: an FPS cap just below 144 (Radeon Chill or RTSS) saves further power in light games.
