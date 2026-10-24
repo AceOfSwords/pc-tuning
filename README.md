@@ -12,10 +12,10 @@ Written so a future agent or human can pick up where this left off without redoi
 | Part | Model | Notes |
 |---|---|---|
 | CPU | AMD Ryzen 7 5700X3D (8C/16T, 3.0 GHz base, 4.1 GHz boost) | Multiplier locked; tuned with Curve Optimizer only |
-| Board | Gigabyte B550 AORUS ELITE V2, BIOS **F18d** (2024-09) | Sensor chip ITE IT8688E |
+| Board | Gigabyte B550 AORUS ELITE V2 (rev. 1.0/1.1 BIOS line, board ID `8ARNR204`), BIOS **F20c** (2026-08, AGESA 1.2.0.12) | Sensor chip ITE IT8688E; updated from F18d on 2026-10-24 |
 | CPU cooler | be quiet! Dark Rock Pro 5 | Speed switch kept in **Quiet** mode on purpose |
 | RAM | Corsair Vengeance LPX CMK32GX4M2E3200C16 (2×16 GB DDR4-3200 CL16) | XMP on, FCLK/UCLK 1600 at 1:1 |
-| GPU | **ASRock RX 6950 XT OC Formula** (Navi 21 XTXH) | 346 W board default; power −10…+20 %; voltage cap 1200 mV |
+| GPU | **ASRock RX 6950 XT OC Formula** (Navi 21 XTXH), VBIOS `113-EXT800377-L03` | 346 W board default; power −10…+20 %; voltage cap 1200 mV; dual BIOS switch P/Q (on **P**) |
 | Monitor | MSI MAG401QR, 3440×1440 at 144 Hz, FreeSync Premium | |
 | OS | Windows 10 IoT Enterprise LTSC 2021 | |
 
@@ -27,12 +27,14 @@ Written so a future agent or human can pick up where this left off without redoi
 | Setting | Value | Where |
 |---|---|---|
 | Curve Optimizer | **All cores, Negative, 25** | Settings → AMD Overclocking → Precision Boost Overdrive (Advanced, PBO limits Auto) |
-| CPU_FAN | Quiet curve, recommended: 40 °C 30 % / 60 °C 40 % / 75 °C 65 % / 85 °C 100 % ¹ | Smart Fan 6 |
-| SYS_FAN1 | **Temperature input: PCIEX16** (not CPU); recommended 45 °C 35 % → 80 °C 100 %, spin-up 5 s / down 10 s ¹ | Smart Fan 6 |
+| CPU_FAN | Input CPU, 5 points: 40 °C 30 % / 50 °C 35 % / 60 °C 40 % / 75 °C 65 % / 85 °C 100 % | Smart Fan 6 |
+| SYS_FAN1 | **Temperature input: PCIEX16** (not CPU), 5 points: 45 °C 35 % / 55 °C 45 % / 65 °C 60 % / 75 °C 80 % / 80 °C 100 %; spin-up 5 s / down 10 s | Smart Fan 6 |
 | Cooler switch | Quiet (≈1,200 RPM max) | Physical switch on the cooler |
 | RAM | XMP Profile 1 (DDR4-3200 CL16) | Tweaker |
+| CSM / Above 4G / Re-Size BAR | Disabled / Enabled / Auto | Boot; Settings → IO Ports |
 
-¹ These are the curve points that were recommended; the exact points entered in BIOS were not read back. Measured behaviour: CPU fan about 540 RPM at idle and about 1,200 at load; case fan about 540 RPM, unaffected by CPU load.
+Smart Fan 6 on this board has a fixed **5 points** per curve. These are the values entered after the F20c update; a BIOS update resets all of the above.
+Measured with F20c: CPU fan about 530 RPM idle and 1,200 at load; case fan about 613 RPM, flat under CPU load. Setting SYS_FAN1 point 1 to 30 % brings it back to about 540 RPM.
 
 ### GPU (applied via this repo, see `profile.json`)
 | ADL OD8 ID | Setting | Value | Stock |
@@ -40,8 +42,9 @@ Written so a future agent or human can pick up where this left off without redoi
 | 0 | Max GPU clock | **2100 MHz** | 2629 |
 | 37 | Voltage | **1150 mV** | 1200 |
 | 9 | Power limit | **−10 %** (no effect at this cap; a safety ceiling only) | 0 |
-| 15 | Zero RPM | **Off** (fans always spin, about 850 RPM at idle) | On |
+| 15 | Zero RPM | **Off** (fans always spin) | On |
 | 14 | VRAM Fast Timing | Off | Off |
+| 19–28 | Fan curve (temp → speed) | **40→16 %, 55→20 %, 65→28 %, 75→40 %, 85→60 %** (flat low end: about 880 RPM idle) | 30→16, 50→24, 61→32, 72→40, 80→57 |
 
 Adrenalin: FreeSync **on** (gear icon → Display). Tuning is in Custom mode and mirrors the values above.
 
@@ -58,6 +61,7 @@ All tests: Prime95 30.19 Small FFT (36–248K, in-place, 16 threads), 90 s load,
 | CO −25, case fan following CPU temp | 3,824 MHz | 105 W | 90.3 °C | 1,201 / 567 | 1,605 |
 | CO −25, cooler switch on Performance | 3,868 MHz | 107 W | 89.6 °C | 1,569 / 729 | 1,621 |
 | **CO −25, Quiet switch, case fan on PCIEX16** | 3,777 MHz | 103 W | 90.2 °C | 1,200 / 550 | **538 (calm)** |
+| Same, after BIOS F20c (AGESA 1.2.0.12) | 3,805 MHz | 102 W | **87.6 °C** | 1,198 / 534 | 613 (calm) |
 
 **Takeaways**
 - An all-core load on the 5700X3D is **temperature-limited**: it reaches the 90 °C limit within about 20 s and the clocks settle there. PPT, TDC and EDC stay far below their limits (142 W / 95 A / 140 A).
@@ -167,7 +171,17 @@ It loads in about 15 s (red and black splash), then renders indefinitely; it nev
 
 ---
 
+## Smart Access Memory (Resizable BAR): not working yet
+Check from Windows: the GPU's memory BAR size (`Win32_PNPAllocatedResource` → `Win32_DeviceMemoryAddress` for the Radeon PnP device). 256 MB means off; about 16,384 MB means on.
+Tried without success: UEFI/GPT confirmed, CSM off, Above 4G on (the BAR sits at `0x7C00000000`, so this part works), Re-Size BAR Auto (Gigabyte offers only Disabled/Auto), cold boot with PSU off, BIOS F18d → F20c.
+The board side looks correct, so the GPU VBIOS (P chip, `113-EXT800377-L03`) is the main suspect. No newer official VBIOS was found. Next test: flip the card's P/Q BIOS switch and re-check. Expected gain is only about 0–5 %.
+
+## BIOS update procedure used (no USB stick)
+Download the zip from Gigabyte's rev. 1.0/1.1 support page (the site blocks scripted downloads; download it in a browser). Verify that the image contains `B550 AORUS ELITE V2` and `8ARNR204`, and that it is exactly 32 MiB. Copy it to the root of the **EFI system partition** (FAT32, `mountvol X: /S`), flash with Q-Flash from that partition, then delete the file again. Afterwards re-enter every BIOS setting above and re-check CO with Prime95.
+
 ## Open items
 - Validate CO −25 (CPU) and 1150 mV / 2100 MHz (GPU) over days of normal use. Check `Get-WinEvent` for WHEA-Logger events and Display 4101 events.
-- Optional: the GPU fan minimum is 16 % (about 850 RPM) via ADL. Going lower would need MorePowerTool.
+- Optional: the GPU fan minimum is 16 % (about 850–880 RPM) via ADL. Going lower would need MorePowerTool.
+- SAM: try the GPU's Q BIOS (see above).
+- Not yet measured: FSR 4.1 (available on RX 6000 since Adrenalin 26.10.1) together with a 141 FPS cap (Radeon Chill), in a real game.
 - Optional: an FPS cap just below 144 (Radeon Chill or RTSS) saves further power in light games.
