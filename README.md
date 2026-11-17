@@ -133,6 +133,7 @@ data/             Raw CSV logs of every run cited above
 .\apply.ps1
 ```
 Changes are visible in Adrenalin (Tuning → Custom) and **survive normal reboots**: Adrenalin persists the live driver values. They do **not** survive an unclean shutdown: after a power loss (2026-11-11 outage) Adrenalin restored every value to stock, which went unnoticed until 2026-11-17. The logon trigger below now covers this.
+Adrenalin's Tuning page does **not** refresh after `apply.ps1`, not even when the app is restarted; it shows the applied values only after a reboot. Don't press Apply there in the meantime: it writes every section at once, and sections whose toggle is off (power, fan) go back to stock.
 
 ### Crash recovery
 Scheduled task `\GpuTune\ReapplyAfterDriverCrash` triggers on **System log, source `Display`, Event ID 4101** (driver recovered) and **at logon** (+30 s delay; a no-op when the settings already match). It runs `apply-hidden.vbs`, which waits 15 s and then re-applies and verifies at 0 / +30 / +60 s. Install it with `task\install-task.ps1` from an elevated shell. The paths assume `C:\Tools\GpuTune`.
