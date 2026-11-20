@@ -39,14 +39,15 @@ Measured with F20c: CPU fan about 530 RPM idle and 1,200 at load; case fan about
 ### GPU (applied via this repo, see `profile.json`)
 | ADL OD8 ID | Setting | Value | Stock |
 |---|---|---|---|
-| 0 | Max GPU clock | **2100 MHz** | 2629 |
+| 0 | Max GPU clock | **2100 MHz** | 2634 (2629 before Adrenalin 26.11.2) |
 | 37 | Voltage | **1150 mV** | 1200 |
 | 9 | Power limit | **−10 %** (no effect at this cap; a safety ceiling only) | 0 |
 | 15 | Zero RPM | **Off** (fans always spin) | On |
 | 14 | VRAM Fast Timing | Off | Off |
 | 19–28 | Fan curve (temp → speed) | **40→16 %, 55→20 %, 65→28 %, 75→40 %, 85→60 %** (flat low end: about 880 RPM idle) | 30→16, 50→24, 61→32, 72→40, 80→57 |
 
-Adrenalin: FreeSync **on** (gear icon → Display). Tuning is in Custom mode and mirrors the values above.
+Adrenalin: FreeSync **on** (gear icon → Display) and Adaptive-Sync **on** in the monitor OSD. Tuning is in Custom mode and mirrors the values above.
+SAM: **Enabled** since Adrenalin 26.11.2 (see the SAM section).
 
 ---
 
@@ -135,12 +136,18 @@ data/             Raw CSV logs of every run cited above
 Changes are visible in Adrenalin (Tuning → Custom) and **survive normal reboots**: Adrenalin persists the live driver values. They do **not** survive an unclean shutdown: after a power loss (2026-11-11 outage) Adrenalin restored every value to stock, which went unnoticed until 2026-11-17. The logon trigger below now covers this.
 Adrenalin's Tuning page does **not** refresh after `apply.ps1`, not even when the app is restarted; it shows the applied values only after a reboot. Don't press Apply there in the meantime: it writes every section at once, and sections whose toggle is off (power, fan) go back to stock.
 
+### After a driver update
+A driver install resets tuning to stock, like a power loss does. Seen with 26.11.2 (installed 2026-11-17): every profile value was back at stock after the next reboot, and the logon task re-applied it. Adrenalin's Tuning page then shows "Default" until the following reboot; leave it alone. Check:
+1. `.\od8.ps1`: current values match `profile.json` (or check `apply.log` for "OK - settings match profile").
+2. Adrenalin → gear icon → Display: **FreeSync on**. 26.11.2 came up as "Not Supported" and only offered the toggle again after Adaptive-Sync was switched on in the monitor OSD. Symptom when off: idle VRAM stuck near 2,240 MHz and about 40–45 W board power instead of about 300 MHz and 13–17 W.
+3. Adrenalin → Performance → Tuning: **SAM "Enabled"**.
+
 ### Crash recovery
 Scheduled task `\GpuTune\ReapplyAfterDriverCrash` triggers on **System log, source `Display`, Event ID 4101** (driver recovered) and **at logon** (+30 s delay; a no-op when the settings already match). It runs `apply-hidden.vbs`, which waits 15 s and then re-applies and verifies at 0 / +30 / +60 s. Install it with `task\install-task.ps1` from an elevated shell. The paths assume `C:\Tools\GpuTune`.
 
 Caveat: if a value is genuinely unstable, the task re-applies the same unstable value. If timeouts repeat, raise ID 37 by 10 mV in `profile.json`.
 
-### ADL Overdrive8 notes (RX 6950 XT, Adrenalin 26.10.1)
+### ADL Overdrive8 notes (RX 6950 XT, Adrenalin 26.10.1; unchanged on 26.11.2)
 - The `*_SettingX2_Get` variants return **−9 (ADL_ERR_NULL_POINTER)** on this driver. Use the legacy fixed-size `ADL2_Overdrive8_Init_Setting_Get` / `Current_Setting_Get` / `Setting_Set` with **count = 73**.
 - Struct layouts: `ADLOD8SingleInitSetting = {featureID, min, max, default}` (16 bytes); `ADLOD8SingleSetSetting = {value, requested, reset}` (12 bytes). Use adapter index 0.
 - RDNA2 ID mapping, verified against Adrenalin: **0 = max clock, 1 = min clock**, 8 = VRAM max, 9 = power %, 14 = Fast Timing, 15 = Zero RPM, 19–28 = fan curve (temp/speed pairs, 5 points, speed min 16 %), **37 = voltage (mV, 900–1200)**. IDs 35 and 36 are unknown (fixed 55, and 0–3).
@@ -172,18 +179,20 @@ It loads in about 15 s (red and black splash), then renders indefinitely; it nev
 
 ---
 
-## Smart Access Memory (Resizable BAR): platform ready, driver-side off (known AMD bug)
+## Smart Access Memory (Resizable BAR): enabled since Adrenalin 26.11.2
+**Status (2026-11-20):** after updating to Adrenalin 26.11.2, Adrenalin shows SAM **"Enabled"** and `KMD_RebarControlMode` stays at **1** across reboots. The Windows 10 bug described below is fixed for this machine; nothing was changed in the BIOS or registry. The rest of this section is the history from 26.10.1.
+
 **Verified with GPU-Z 2.71 (Advanced tab → "PCIe Resizable BAR"):** Enabled, all 8 requirements Yes, **BAR0 = 16,384 MB**, BAR1 = 256 MB.
 **But Adrenalin 26.10.1 has a known issue:** *"AMD Smart Access Memory may become disabled after driver installation on Windows® 10 systems."* (official release notes, no workaround). That is why Adrenalin shows SAM "Disabled" and the driver resets `KMD_RebarControlMode` to 0.
 Ruled out (2026-10-24): many reboots after the BIOS side was ready; HAGS is off (`HwSchMode` not set, Win10 default); Adrenalin offers **no** SAM toggle, only a fixed "Disabled" label; setting `KMD_RebarControlMode=1` is reverted by the driver at boot.
 **The bug is listed in AMD's notes since 26.8.1** (reported since 26.7.1) and in 26.9.1, 26.9.2 and 26.10.1, so rolling back to 26.9.1 does **not** help (only 26.6.x or older might).
 FSR 4.1 is not a reason to stay: none of the owner's games (Dota 2 = FSR 1, Manor Lords = FSR 3.0, Titan Quest 2 = FSR 3 with poor results, PoE 1/2 and Over the Hill unconfirmed) has confirmed FSR 3.1.
-**Decision: wait for a driver that fixes it.** After each driver update, check Adrenalin's SAM status; nothing else needs to change.
+**Decision (2026-10-24): wait for a driver that fixes it.** That driver was 26.11.2. Keep checking SAM status after each driver update in case the bug comes back.
 BIOS settings: CSM Disabled, Above 4G Decoding Enabled, Re-Size BAR **Auto** (Gigabyte offers only Disabled/Auto; Auto is "on").
 
 **Pitfalls (cost a lot of time, don't repeat them):**
 - **Do not check ReBAR via WMI** (`Win32_PNPAllocatedResource` / `Win32_DeviceMemoryAddress`). It omits the 16 GB range entirely and only lists the 256 MB BAR, so it always looks "off". Use GPU-Z.
-- **Adrenalin still shows SAM "Disabled"**, and the driver value `KMD_RebarControlMode` (driver class key `...\{4d36e968-...}\0000`) is reset to 0 by the driver at boot even if set to 1. That is the driver's own switch; with the BIOS already resizing the BAR it is not needed. An Adrenalin factory reset or DDU reinstall may sync the display (optional; afterwards run `apply.ps1`). A backup of the driver key is at `C:\Tools\amd_gpu_driverkey_backup_2026-10-24.reg`.
+- **Under 26.10.1, Adrenalin showed SAM "Disabled"**, and the driver value `KMD_RebarControlMode` (driver class key `...\{4d36e968-...}\0000`) is reset to 0 by the driver at boot even if set to 1. That is the driver's own switch; with the BIOS already resizing the BAR it is not needed. An Adrenalin factory reset or DDU reinstall may sync the display (optional; afterwards run `apply.ps1`). A backup of the driver key is at `C:\Tools\amd_gpu_driverkey_backup_2026-10-24.reg`.
 - It is unclear whether ReBAR became active with the first BIOS change or only with F20c, because the WMI check was misleading the whole time.
 
 ## BIOS update procedure used (no USB stick)
